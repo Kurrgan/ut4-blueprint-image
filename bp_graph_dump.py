@@ -229,12 +229,17 @@ def read_value(r, ptype, size, extra, end):
     return f"<{ptype} {size} bytes>"
 
 
-def read_props(r, end=None):
-    """Tagged property list up to 'None'. Returns dict name -> value (array index appended if >0)."""
+def read_props(r, end=None, spans=None):
+    """Tagged property list up to 'None'. Returns dict name -> value (array index appended if >0).
+    With a dict as `spans` it also records, per property, (tag start, value start, value size, type) and under
+    "None" the position of the terminator (bp_organize.py edits properties in place with these)."""
     out = {}
     while True:
+        tag = r.p
         name = r.fname()
         if name == "None":
+            if spans is not None:
+                spans["None"] = tag
             return out
         ptype = r.fname()
         size, aidx = r.i32(), r.i32()
@@ -262,6 +267,8 @@ def read_props(r, end=None):
             val = f"<unparsed {ptype} {size} bytes>"
         r.p = vend
         out[name if aidx == 0 else f"{name}[{aidx}]"] = val
+        if spans is not None:
+            spans[name if aidx == 0 else f"{name}[{aidx}]"] = (tag, vstart, size, ptype)
 
 
 # ---------------------------------------------------------------- pins
@@ -351,9 +358,9 @@ class Graphs:
             if not is_node_class(c):
                 continue
             r = Reader(self.k, off, off + size)
-            node = {"idx": i, "name": name, "cls": c, "outer": outer, "props": {}, "pins": []}
+            node = {"idx": i, "name": name, "cls": c, "outer": outer, "props": {}, "pins": [], "spans": {}}
             try:
-                node["props"] = read_props(r)
+                node["props"] = read_props(r, spans=node["spans"])
                 r.i32()  # object guid flag (0)
                 old_pins = node["props"].get("Pins")
                 if isinstance(old_pins, list):

@@ -78,6 +78,7 @@ class Pkg:
         if self.ue4 >= VER_SERIALIZE_TEXT_IN_PACKAGES:
             self.i32(); self.i32()
         ec, eo = self.i32(), self.i32()
+        self.export_count, self.export_table_off = ec, eo  # bp_organize.py patches entries of this table
         ic, io = self.i32(), self.i32()
         if not (0 <= no <= len(data) and 0 <= eo <= len(data) and 0 <= io <= len(data)):
             raise ValueError(f"package summary not understood (ue4={self.ue4}, legacy={legacy})")
